@@ -1,12 +1,9 @@
 from datetime import datetime
-from itertools import count
-
 
 class Task:
     """Модель задачи проекта."""
 
     VALID_STATUSES = {"pending", "in_progress", "completed"}
-    _id_generator = count(1)
 
     def __init__(
         self,
@@ -20,7 +17,7 @@ class Task:
         if priority not in (1, 2, 3):
             raise ValueError("Priority must be 1, 2 or 3")
         
-        self.id: int = next(self._id_generator)
+        self.id: int | None = None
         self.title = title
         self.description = description
         self.priority = priority
