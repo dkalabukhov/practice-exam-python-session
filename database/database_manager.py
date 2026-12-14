@@ -123,9 +123,6 @@ class DatabaseManager:
 
         rows = cursor.fetchall()
 
-        if len(rows) == 0:
-            return tasks
-
         for row in rows:
             task = Task(
                 title=row["title"],
@@ -176,10 +173,45 @@ class DatabaseManager:
 
     
     def delete_task(self, task_id) -> bool:
-        pass
+        cursor = self.connection.cursor()
+
+        cursor.execute("""
+            DELETE FROM tasks
+            WHERE id = ?
+            """, (task_id,))
+
+        self.connection.commit()
+
+        return cursor.rowcount > 0
 
     def search_tasks(self, query) -> list[Task]:
-        pass
+        cursor = self.connection.cursor()
+
+        cursor.execute("""
+            SELECT * FROM tasks
+            WHERE title LIKE ? OR description LIKE ?
+        """, (f"%{query}%", f"%{query}%"))
+
+        rows = cursor.fetchall()
+        tasks = []
+
+        for row in rows:
+            task = Task(
+                title=row["title"],
+                description=row["description"],
+                priority=row["priority"],
+                due_date=datetime.fromisoformat(row["due_date"]),
+                project_id=row["project_id"],
+                assignee_id=row["assignee_id"]
+            )
+
+            task.id = row["id"]
+            task.status = row["status"]
+
+            tasks.append(task)
+
+        return tasks
+
 
     def get_tasks_by_project(self, project_id) -> list[Task]:
         pass
