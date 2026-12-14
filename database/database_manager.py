@@ -143,8 +143,38 @@ class DatabaseManager:
         return tasks
 
     def update_task(self, task_id, **kwargs) -> bool:
-        pass
+        allowed_fields = {
+            "title",
+            "description",
+            "priority",
+            "status",
+            "due_date",
+            "project_id",
+            "assignee_id"
+        }
 
+        if not kwargs or not kwargs.keys() <= allowed_fields:
+            return False
+
+        cursor = self.connection.cursor()
+
+        keys = [f"{key} = ?" for key in kwargs]
+        values = tuple(kwargs.values())
+
+        cursor.execute(
+            f"""
+            UPDATE tasks
+            SET {', '.join(keys)}
+            WHERE id = ?
+            """,
+            (*values, task_id)
+        )
+
+        self.connection.commit()
+
+        return cursor.rowcount > 0
+
+    
     def delete_task(self, task_id) -> bool:
         pass
 
