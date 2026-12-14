@@ -6,22 +6,141 @@ from datetime import datetime
 
 class DatabaseManager:
     def __init__(self, db_path="tasks.db") -> None:
-        pass
+        self.connection = sqlite3.connect(db_path)
+        self.connection.row_factory = sqlite3.Row
 
     def close(self) -> None:
-        pass
+        self.connection.close()
 
     def create_tables(self) -> None:
-        pass
+        cursor = self.connection.cursor()
+
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                username TEXT NOT NULL,
+                email TEXT NOT NULL,
+                role TEXT NOT NULL,
+                registration_date TEXT NOT NULL
+            )
+        """)
+
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS projects (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                description TEXT,
+                start_date TEXT NOT NULL,
+                end_date TEXT NOT NULL,
+                status TEXT NOT NULL
+            )
+        """)
+
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS tasks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                description TEXT,
+                priority INTEGER NOT NULL,
+                status TEXT NOT NULL,
+                due_date TEXT NOT NULL,
+                project_id INTEGER,
+                assignee_id INTEGER,
+                FOREIGN KEY (project_id) REFERENCES projects(id),
+                FOREIGN KEY (assignee_id) REFERENCES users(id)
+            )
+        """)
+
+        self.connection.commit()
 
     def add_task(self, task: Task) -> int:
-        pass
+        cursor = self.connection.cursor()
+
+        data = task.to_dict()
+
+        cursor.execute("""
+            INSERT INTO tasks (
+                title, description, priority, status,
+                due_date, project_id, assignee_id
+            )
+            VALUES(?, ?, ?, ?, ?, ?, ?)        
+        """,
+        (
+            data["title"],
+            data["description"],
+            data["priority"],
+            data["status"],
+            data["due_date"],
+            data["project_id"],
+            data["assignee_id"]
+        ))
+
+        task_id = cursor.lastrowid
+        if task_id is None:
+            self.connection.rollback()
+            raise RuntimeError("Не удалось получить ID добавленной задачи")
+
+        task.id = task_id
+        self.connection.commit()
+
+        return task_id
 
     def get_task_by_id(self, task_id) -> Task | None:
-        pass
+        cursor = self.connection.cursor()
+
+        cursor.execute("""
+            SELECT * FROM tasks
+            WHERE id = ?
+        """, (task_id,))
+
+        row = cursor.fetchone()
+
+        if row is None:
+            return None
+
+        task = Task(
+            title=row["title"],
+            description=row["description"],
+            priority=row["priority"],
+            due_date=datetime.fromisoformat(row["due_date"]),
+            project_id=row["project_id"],
+            assignee_id=row["assignee_id"]
+        )
+
+        task.id = row["id"]
+        task.status = row["status"]
+
+        return task
 
     def get_all_tasks(self) -> list[Task]:
-        pass
+        cursor = self.connection.cursor()
+
+        tasks = []
+
+        cursor.execute("""
+            SELECT * FROM tasks
+        """)
+
+        rows = cursor.fetchall()
+
+        if len(rows) == 0:
+            return tasks
+
+        for row in rows:
+            task = Task(
+                title=row["title"],
+                description=row["description"],
+                priority=row["priority"],
+                due_date=datetime.fromisoformat(row["due_date"]),
+                project_id=row["project_id"],
+                assignee_id=row["assignee_id"]
+                )
+            
+            task.id = row["id"]
+            task.status = row["status"]
+            tasks.append(task)
+
+        return tasks
 
     def update_task(self, task_id, **kwargs) -> bool:
         pass
