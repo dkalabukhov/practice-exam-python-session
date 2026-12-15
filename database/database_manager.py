@@ -39,6 +39,18 @@ class DatabaseManager:
 
         return project
 
+    def _row_to_user(self, row) -> User:
+        user = User(
+            row["username"],
+            row["email"],
+            row["role"]
+        )
+
+        user.id = row["id"]
+        user.registration_date = datetime.fromisoformat(row["registration_date"])
+
+        return user
+
     def close(self) -> None:
         self.connection.close()
 
@@ -262,7 +274,7 @@ class DatabaseManager:
         project_id = cursor.lastrowid
         if project_id is None:
             self.connection.rollback()
-            raise RuntimeError("Не удалось получить ID добавленной задачи")
+            raise RuntimeError("Не удалось получить ID добавленного проекта")
 
         project.id = project_id
         self.connection.commit()
@@ -346,18 +358,94 @@ class DatabaseManager:
     def add_user(self, user: User) -> int:
         cursor = self.connection.cursor()
 
+        data = user.to_dict()
+
         cursor.execute("""
-            INSERT INTO users ()
-        """)
+            INSERT INTO users (username, email, role, registration_date)
+            VALUES (?, ?, ?, ?)
+        """, (
+            data["username"],
+            data["email"],
+            data["role"],
+            data["registration_date"]
+        ))
+
+        user_id = cursor.lastrowid
+        if user_id is None:
+            self.connection.rollback()
+            raise RuntimeError("Не удалось получить ID добавленного пользователя")
+
+        user.id = user_id
+        self.connection.commit()
+
+        return user_id
 
     def get_user_by_id(self, user_id) -> User | None:
-        pass
+        cursor = self.connection.cursor()
+
+        cursor.execute("""
+            SELECT * FROM users
+            WHERE id = ?
+        """, (user_id, ))
+
+        row = cursor.fetchone()
+
+        if not row:
+            return None
+        
+        user = self._row_to_user(row)
+        
+        return user
+
 
     def get_all_users(self) -> list[User]:
-        pass
+        cursor = self.connection.cursor()
+
+        cursor.execute("""
+            SELECT * FROM users
+        """)
+
+        rows = cursor.fetchall()
+
+        return [self._row_to_user(row) for row in rows]
 
     def update_user(self, user_id, **kwargs) -> bool:
-        pass
+        allowed_fields = {
+            "username",
+            "email",
+            "role"
+        }
+
+        if not kwargs or not kwargs.keys() <= allowed_fields:
+            return False
+
+        cursor = self.connection.cursor()
+
+        keys = [f"{key} = ?" for key in kwargs]
+        values = tuple(kwargs.values())
+
+        cursor.execute(
+            f"""
+            UPDATE users
+            SET {', '.join(keys)}
+            WHERE id = ?
+            """,
+            (*values, user_id),
+        )
+
+        self.connection.commit()
+
+        return cursor.rowcount > 0
+                
 
     def delete_user(self, user_id) -> bool:
-        pass
+        cursor = self.connection.cursor()
+
+        cursor.execute("""
+            DELETE FROM users    
+            WHERE id = ?    
+        """, (user_id, ))
+
+        self.connection.commit()
+
+        return cursor.rowcount > 0
