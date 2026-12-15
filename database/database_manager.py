@@ -8,6 +8,7 @@ from datetime import datetime
 class DatabaseManager:
     def __init__(self, db_path="tasks.db") -> None:
         self.connection = sqlite3.connect(db_path)
+        self.connection.execute("PRAGMA foreign_keys = ON")
         self.connection.row_factory = sqlite3.Row
 
     def _row_to_task(self, row) -> Task:
@@ -29,8 +30,8 @@ class DatabaseManager:
         project = Project(
             row["name"],
             row["description"],
-            row["start_date"],
-            row["end_date"],
+            datetime.fromisoformat(row["start_date"]),
+            datetime.fromisoformat(row["end_date"]),
         )
 
         project.id = row["id"]
@@ -301,7 +302,7 @@ class DatabaseManager:
 
     def update_project(self, project_id, **kwargs) -> bool:
         allowed_fields = {
-            "nane",
+            "name",
             "description",
             "start_date",
             "end_date",
@@ -331,7 +332,16 @@ class DatabaseManager:
         
 
     def delete_project(self, project_id) -> bool:
-        pass
+        cursor = self.connection.cursor()
+
+        cursor.execute("""
+            DELETE FROM projects
+            WHERE id = ?
+        """, (project_id,))
+
+        self.connection.commit()
+
+        return cursor.rowcount > 0
 
     def add_user(self, user: User) -> int:
         pass
