@@ -1,48 +1,44 @@
 #!/usr/bin/env python3
-"""
-Главный файл приложения "Система управления библиотекой"
-Запускает GUI приложение с использованием архитектуры MVC
-"""
+"""Точка входа приложения управления задачами."""
 
-import os
-import sys
+from pathlib import Path
+import tkinter as tk
 from tkinter import messagebox
 
-# Добавляем путь к модулям проекта
-sys.path.append(os.path.dirname(os.path.abspath(__file__)))
-
-try:
-    from controllers.book_controller import BookController
-    from controllers.loan_controller import LoanController
-    from controllers.reader_controller import ReaderController
-    from database.database_manager import DatabaseManager
-    from views.main_window import MainWindow
-except ImportError as e:
-    print(f"Ошибка импорта модулей: {e}")
-    print("Убедитесь, что все файлы проекта созданы согласно заданию")
-    sys.exit(1)
+from controllers.project_controller import ProjectController
+from controllers.task_controller import TaskController
+from controllers.user_controller import UserController
+from database.database_manager import DatabaseManager
+from views.main_window import MainWindow
 
 
-def main():
-    """Главная функция приложения"""
+def main() -> None:
+    """Инициализировать базу данных и запустить GUI."""
+    database_path = Path(__file__).resolve().parent / "database" / "library.db"
+    db_manager = DatabaseManager(str(database_path))
+
     try:
-        # Инициализация базы данных
-        db_manager = DatabaseManager("database/library.db")
         db_manager.create_tables()
 
-        # Инициализация контроллеров
-        book_controller = BookController(db_manager)
-        reader_controller = ReaderController(db_manager)
-        loan_controller = LoanController(db_manager)
+        task_controller = TaskController(db_manager)
+        project_controller = ProjectController(db_manager)
+        user_controller = UserController(db_manager)
 
-        # Создание и запуск главного окна
-        root = MainWindow(book_controller, reader_controller, loan_controller)
+        root = MainWindow(
+            task_controller=task_controller,
+            project_controller=project_controller,
+            user_controller=user_controller,
+        )
         root.mainloop()
-
-    except Exception as e:
-        messagebox.showerror("Ошибка", f"Ошибка запуска приложения: {e}")
-        print(f"Ошибка: {e}")
-        sys.exit(1)
+    except Exception as error:
+        print(f"Ошибка запуска приложения: {error}")
+        try:
+            messagebox.showerror("Ошибка", f"Ошибка запуска приложения: {error}")
+        except tk.TclError:
+            pass
+        raise
+    finally:
+        db_manager.close()
 
 
 if __name__ == "__main__":

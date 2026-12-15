@@ -3,7 +3,8 @@ from tkinter import ttk, messagebox
 
 class UserView(ttk.Frame):
     def __init__(self, parent, user_controller) -> None:
-        pass
+        super().__init__(parent)
+        self.user_controller = user_controller
 
     def create_widgets(self) -> None:
         pass
