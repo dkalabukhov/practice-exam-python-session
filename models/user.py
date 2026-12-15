@@ -17,6 +17,7 @@ class User:
         self.username = username
         self.email = email
         self.role = role
+        self.registration_date: datetime = datetime.now()
 
     def _is_valid_email(self, email: str) -> bool:
         """Проверить базовый формат email-адреса."""
@@ -45,4 +46,5 @@ class User:
             "username": self.username,
             "email": self.email,
             "role": self.role,
+            "registration_date": self.registration_date
         }

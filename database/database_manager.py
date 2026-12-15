@@ -344,7 +344,11 @@ class DatabaseManager:
         return cursor.rowcount > 0
 
     def add_user(self, user: User) -> int:
-        pass
+        cursor = self.connection.cursor()
+
+        cursor.execute("""
+            INSERT INTO users ()
+        """)
 
     def get_user_by_id(self, user_id) -> User | None:
         pass
