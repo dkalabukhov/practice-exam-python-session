@@ -11,7 +11,10 @@ class User:
         role: str) -> None:
 
         if role not in self.AVAILABLE_ROLES:
-            raise ValueError("Priority must be admin, manager or developer")
+            raise ValueError("Приоритет должен быть admin, manager или developer")
+
+        if not self._is_valid_email(email):
+            raise ValueError("Передан некорректный email")
 
         self.id: int | None = None
         self.username = username
