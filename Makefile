@@ -24,5 +24,4 @@ test-step-database:
 	poetry run pytest -v tests/test_database.py
 	
 test-step-controllers:
-	poetry run pytest -v tests/test_controllers.py
-	
+	poetry run pytest -v tests/test_controllers.py	
