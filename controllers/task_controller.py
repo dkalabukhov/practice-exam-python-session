@@ -109,3 +109,9 @@ class TaskController:
 
     def get_tasks_by_user(self, user_id) -> list[Task]:
         return self.db_manager.get_tasks_by_user(user_id=user_id)
+
+    def get_tasks_by_priority(self, priority: int) -> list[Task]:
+        if priority not in (1, 2, 3):
+            raise ValueError("Приоритет должен быть 1, 2 или 3")
+
+        return self.db_manager.get_tasks_by_priority(priority=priority)

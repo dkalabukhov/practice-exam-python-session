@@ -423,6 +423,37 @@ class TaskView(ttk.Frame):
             padx=5,
         )
 
+        ttk.Label(
+            filters,
+            text="Приоритет:",
+        ).grid(
+            row=1,
+            column=0,
+            sticky="w",
+            padx=5,
+        )
+
+        self.priority_filter = ttk.Combobox(
+            filters,
+            values=(
+                "Все",
+                "Высокий",
+                "Средний",
+                "Низкий",
+            ),
+            state="readonly",
+            width=15,
+        )
+
+        self.priority_filter.set("Все")
+
+        self.priority_filter.grid(
+            row=1,
+            column=1,
+            sticky="w",
+            padx=5,
+        )
+
         # Таблица задач
         table_frame = ttk.Frame(self)
 
@@ -800,14 +831,23 @@ class TaskView(ttk.Frame):
 
     def apply_filters(self) -> None:
         query = self.search_var.get().strip()
+        priority_name = self.priority_filter.get()
 
         try:
             if query:
                 tasks = self.task_controller.search_tasks(
-                    query=query,
+                    query=query
                 )
             else:
                 tasks = self.task_controller.get_all_tasks()
+
+            if priority_name != "Все":
+                priority = self.PRIORITY_MAP[priority_name]
+
+                tasks = [
+                    task for task in tasks
+                    if task.priority == priority
+                ]
 
             self._display_tasks(tasks)
 
@@ -853,3 +893,5 @@ class TaskView(ttk.Frame):
                 "Ошибка",
                 f"Не удалось удалить задачу: {error}",
             )
+
+    

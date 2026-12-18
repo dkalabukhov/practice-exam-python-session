@@ -40,11 +40,7 @@ class DatabaseManager:
         return project
 
     def _row_to_user(self, row) -> User:
-        user = User(
-            row["username"],
-            row["email"],
-            row["role"]
-        )
+        user = User(row["username"], row["email"], row["role"])
 
         user.id = row["id"]
         user.registration_date = datetime.fromisoformat(row["registration_date"])
@@ -252,6 +248,23 @@ class DatabaseManager:
 
         return [self._row_to_task(row) for row in rows]
 
+    def get_tasks_by_priority(self, priority: int) -> list[Task]:
+        cursor = self.connection.cursor()
+
+        cursor.execute(
+            """
+            SELECT *
+            FROM tasks
+            WHERE priority = ?
+            ORDER BY id
+            """,
+            (priority,),
+        )
+
+        rows = cursor.fetchall()
+
+        return [self._row_to_task(row) for row in rows]
+
     def add_project(self, project: Project) -> int:
         cursor = self.connection.cursor()
 
@@ -341,15 +354,17 @@ class DatabaseManager:
         self.connection.commit()
 
         return cursor.rowcount > 0
-        
 
     def delete_project(self, project_id) -> bool:
         cursor = self.connection.cursor()
 
-        cursor.execute("""
+        cursor.execute(
+            """
             DELETE FROM projects
             WHERE id = ?
-        """, (project_id,))
+        """,
+            (project_id,),
+        )
 
         self.connection.commit()
 
@@ -360,15 +375,13 @@ class DatabaseManager:
 
         data = user.to_dict()
 
-        cursor.execute("""
+        cursor.execute(
+            """
             INSERT INTO users (username, email, role, registration_date)
             VALUES (?, ?, ?, ?)
-        """, (
-            data["username"],
-            data["email"],
-            data["role"],
-            data["registration_date"]
-        ))
+        """,
+            (data["username"], data["email"], data["role"], data["registration_date"]),
+        )
 
         user_id = cursor.lastrowid
         if user_id is None:
@@ -383,20 +396,22 @@ class DatabaseManager:
     def get_user_by_id(self, user_id) -> User | None:
         cursor = self.connection.cursor()
 
-        cursor.execute("""
+        cursor.execute(
+            """
             SELECT * FROM users
             WHERE id = ?
-        """, (user_id, ))
+        """,
+            (user_id,),
+        )
 
         row = cursor.fetchone()
 
         if not row:
             return None
-        
-        user = self._row_to_user(row)
-        
-        return user
 
+        user = self._row_to_user(row)
+
+        return user
 
     def get_all_users(self) -> list[User]:
         cursor = self.connection.cursor()
@@ -410,11 +425,7 @@ class DatabaseManager:
         return [self._row_to_user(row) for row in rows]
 
     def update_user(self, user_id, **kwargs) -> bool:
-        allowed_fields = {
-            "username",
-            "email",
-            "role"
-        }
+        allowed_fields = {"username", "email", "role"}
 
         if not kwargs or not kwargs.keys() <= allowed_fields:
             return False
@@ -436,15 +447,17 @@ class DatabaseManager:
         self.connection.commit()
 
         return cursor.rowcount > 0
-                
 
     def delete_user(self, user_id) -> bool:
         cursor = self.connection.cursor()
 
-        cursor.execute("""
+        cursor.execute(
+            """
             DELETE FROM users    
             WHERE id = ?    
-        """, (user_id, ))
+        """,
+            (user_id,),
+        )
 
         self.connection.commit()
 
