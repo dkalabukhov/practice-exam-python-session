@@ -2,14 +2,25 @@
 import tkinter as tk
 from datetime import datetime
 from tkinter import ttk, messagebox
+
 from controllers.task_controller import TaskController
 from controllers.project_controller import ProjectController
 from controllers.user_controller import UserController
 
 
 class TaskView(ttk.Frame):
+    PRIORITY_MAP = {
+        "Высокий": 1,
+        "Средний": 2,
+        "Низкий": 3,
+    }
+
     def __init__(
-        self, parent, task_controller, project_controller, user_controller
+        self,
+        parent,
+        task_controller,
+        project_controller,
+        user_controller,
     ) -> None:
         super().__init__(parent)
 
@@ -19,6 +30,20 @@ class TaskView(ttk.Frame):
 
         self._tasks_by_id = {}
 
+        # Словари для преобразования названий в ID
+        self.project_map = {}
+        self.user_map = {}
+
+        # Обратные словари для отображения названий по ID
+        self.project_names = {}
+        self.user_names = {}
+
+        # Обратный словарь приоритетов
+        self.priority_names = {
+            value: name
+            for name, value in self.PRIORITY_MAP.items()
+        }
+
         self._create_variables()
         self.create_widgets()
         self.refresh_reference_data()
@@ -26,7 +51,7 @@ class TaskView(ttk.Frame):
 
     def _create_variables(self) -> None:
         self.title_var = tk.StringVar()
-        self.priority_var = tk.StringVar(value="2")
+        self.priority_var = tk.StringVar(value="Средний")
         self.status_var = tk.StringVar(value="pending")
         self.due_date_var = tk.StringVar()
         self.project_id_var = tk.StringVar()
@@ -44,7 +69,10 @@ class TaskView(ttk.Frame):
 
         for date_format in formats:
             try:
-                return datetime.strptime(date_string.strip(), date_format)
+                return datetime.strptime(
+                    date_string.strip(),
+                    date_format,
+                )
             except ValueError:
                 continue
 
@@ -67,178 +95,343 @@ class TaskView(ttk.Frame):
             self.status_label.grid_remove()
             self.status_combobox.grid_remove()
 
+    @staticmethod
+    def _build_reference_maps(items, name_attribute):
+        """
+        Создаёт словари:
+        отображаемое название -> ID
+        ID -> отображаемое название
+        """
+
+        name_counts = {}
+
+        for item in items:
+            name = str(getattr(item, name_attribute))
+            name_counts[name] = name_counts.get(name, 0) + 1
+
+        item_map = {}
+        reverse_map = {}
+
+        for item in items:
+            item_id = item.id
+            name = str(getattr(item, name_attribute))
+
+            if name_counts[name] > 1:
+                display_name = f"{name} (ID: {item_id})"
+            else:
+                display_name = name
+
+            item_map[display_name] = item_id
+            reverse_map[item_id] = display_name
+
+        return item_map, reverse_map
+
+    def _get_priority_value(self) -> int:
+        priority_name = self.priority_var.get()
+
+        if priority_name not in self.PRIORITY_MAP:
+            raise ValueError("Выберите приоритет.")
+
+        return self.PRIORITY_MAP[priority_name]
+
+    def _get_reference_ids(self):
+        project_name = self.project_id_var.get()
+        assignee_name = self.assignee_id_var.get()
+
+        if project_name not in self.project_map:
+            raise ValueError("Выберите проект.")
+
+        if assignee_name not in self.user_map:
+            raise ValueError("Выберите исполнителя.")
+
+        project_id = self.project_map[project_name]
+        assignee_id = self.user_map[assignee_name]
+
+        return project_id, assignee_id
+
     def create_widgets(self) -> None:
         self.columnconfigure(0, weight=1)
         self.rowconfigure(2, weight=1)
 
         # Форма задачи
-        form = ttk.LabelFrame(self, text="Данные задачи", padding=10)
-        form.grid(row=0, column=0, sticky="ew", padx=10, pady=(10, 5))
+        form = ttk.LabelFrame(
+            self,
+            text="Данные задачи",
+            padding=10,
+        )
+        form.grid(
+            row=0,
+            column=0,
+            sticky="ew",
+            padx=10,
+            pady=(10, 5),
+        )
 
         form.columnconfigure(1, weight=1)
         form.columnconfigure(3, weight=1)
 
         ttk.Label(form, text="Название:").grid(
-            row=0, column=0, sticky="w", padx=5, pady=5
+            row=0,
+            column=0,
+            sticky="w",
+            padx=5,
+            pady=5,
         )
 
         ttk.Entry(
             form,
-            textvariable=self.title_var
+            textvariable=self.title_var,
         ).grid(
-            row=0, column=1, sticky="ew", padx=5, pady=5
+            row=0,
+            column=1,
+            sticky="ew",
+            padx=5,
+            pady=5,
         )
 
         ttk.Label(form, text="Приоритет:").grid(
-            row=0, column=2, sticky="w", padx=5, pady=5
+            row=0,
+            column=2,
+            sticky="w",
+            padx=5,
+            pady=5,
         )
 
-        ttk.Combobox(
+        self.priority_combobox = ttk.Combobox(
             form,
             textvariable=self.priority_var,
-            values=("1", "2", "3"),
+            values=list(self.PRIORITY_MAP.keys()),
             state="readonly",
             width=12,
-        ).grid(
-            row=0, column=3, sticky="w", padx=5, pady=5
+        )
+
+        self.priority_combobox.grid(
+            row=0,
+            column=3,
+            sticky="w",
+            padx=5,
+            pady=5,
         )
 
         ttk.Label(form, text="Описание:").grid(
-            row=1, column=0, sticky="nw", padx=5, pady=5
+            row=1,
+            column=0,
+            sticky="nw",
+            padx=5,
+            pady=5,
         )
 
         self.description_text = tk.Text(
             form,
             height=4,
-            width=40
+            width=40,
         )
 
         self.description_text.grid(
-            row=1, column=1, columnspan=3,
-            sticky="ew", padx=5, pady=5
+            row=1,
+            column=1,
+            columnspan=3,
+            sticky="ew",
+            padx=5,
+            pady=5,
         )
 
         # Статус
-        self.status_label = ttk.Label(form, text="Статус:")
+        self.status_label = ttk.Label(
+            form,
+            text="Статус:",
+        )
 
         self.status_label.grid(
-            row=2, column=0, sticky="w", padx=5, pady=5
+            row=2,
+            column=0,
+            sticky="w",
+            padx=5,
+            pady=5,
         )
 
         self.status_combobox = ttk.Combobox(
             form,
             textvariable=self.status_var,
-            values=("pending", "in_progress", "completed"),
+            values=(
+                "pending",
+                "in_progress",
+                "completed",
+            ),
             state="readonly",
             width=18,
         )
 
         self.status_combobox.grid(
-            row=2, column=1, sticky="w", padx=5, pady=5
+            row=2,
+            column=1,
+            sticky="w",
+            padx=5,
+            pady=5,
         )
 
         # Срок выполнения
-        ttk.Label(form, text="Срок (ДД-ММ-ГГГГ):").grid(
-            row=2, column=2, sticky="w", padx=5, pady=5
+        ttk.Label(
+            form,
+            text="Срок (ДД-ММ-ГГГГ):",
+        ).grid(
+            row=2,
+            column=2,
+            sticky="w",
+            padx=5,
+            pady=5,
         )
 
         ttk.Entry(
             form,
-            textvariable=self.due_date_var
+            textvariable=self.due_date_var,
         ).grid(
-            row=2, column=3, sticky="ew", padx=5, pady=5
+            row=2,
+            column=3,
+            sticky="ew",
+            padx=5,
+            pady=5,
         )
 
         # Проект
-        ttk.Label(form, text="ID проекта:").grid(
-            row=3, column=0, sticky="w", padx=5, pady=5
+        ttk.Label(
+            form,
+            text="Проект:",
+        ).grid(
+            row=3,
+            column=0,
+            sticky="w",
+            padx=5,
+            pady=5,
         )
 
         self.project_combobox = ttk.Combobox(
             form,
             textvariable=self.project_id_var,
             state="readonly",
-            width=18,
+            width=25,
         )
 
         self.project_combobox.grid(
-            row=3, column=1, sticky="ew", padx=5, pady=5
+            row=3,
+            column=1,
+            sticky="ew",
+            padx=5,
+            pady=5,
         )
 
         # Исполнитель
-        ttk.Label(form, text="ID исполнителя:").grid(
-            row=3, column=2, sticky="w", padx=5, pady=5
+        ttk.Label(
+            form,
+            text="Исполнитель:",
+        ).grid(
+            row=3,
+            column=2,
+            sticky="w",
+            padx=5,
+            pady=5,
         )
 
         self.assignee_combobox = ttk.Combobox(
             form,
             textvariable=self.assignee_id_var,
             state="readonly",
-            width=18,
+            width=25,
         )
 
         self.assignee_combobox.grid(
-            row=3, column=3, sticky="ew", padx=5, pady=5
+            row=3,
+            column=3,
+            sticky="ew",
+            padx=5,
+            pady=5,
         )
 
         # Кнопки формы
         form_buttons = ttk.Frame(form)
 
         form_buttons.grid(
-            row=4, column=0, columnspan=4,
-            sticky="e", pady=(8, 0)
+            row=4,
+            column=0,
+            columnspan=4,
+            sticky="e",
+            pady=(8, 0),
         )
 
         ttk.Button(
             form_buttons,
             text="Добавить",
-            command=self.add_task
-        ).pack(side=tk.LEFT, padx=4)
+            command=self.add_task,
+        ).pack(
+            side=tk.LEFT,
+            padx=4,
+        )
 
         ttk.Button(
             form_buttons,
             text="Очистить",
-            command=self.clear_form
-        ).pack(side=tk.LEFT, padx=4)
+            command=self.clear_form,
+        ).pack(
+            side=tk.LEFT,
+            padx=4,
+        )
 
         # Поиск
         filters = ttk.LabelFrame(
             self,
             text="Поиск и фильтрация",
-            padding=10
+            padding=10,
         )
 
         filters.grid(
-            row=1, column=0, sticky="ew", padx=10, pady=5
+            row=1,
+            column=0,
+            sticky="ew",
+            padx=10,
+            pady=5,
         )
 
         filters.columnconfigure(1, weight=1)
 
-        ttk.Label(filters, text="Поиск:").grid(
-            row=0, column=0, sticky="w", padx=5
+        ttk.Label(
+            filters,
+            text="Поиск:",
+        ).grid(
+            row=0,
+            column=0,
+            sticky="w",
+            padx=5,
         )
 
         ttk.Entry(
             filters,
-            textvariable=self.search_var
+            textvariable=self.search_var,
         ).grid(
-            row=0, column=1, sticky="ew", padx=5
+            row=0,
+            column=1,
+            sticky="ew",
+            padx=5,
         )
 
         ttk.Button(
             filters,
             text="Применить",
-            command=self.apply_filters
+            command=self.apply_filters,
         ).grid(
-            row=0, column=2, padx=5
+            row=0,
+            column=2,
+            padx=5,
         )
 
         # Таблица задач
         table_frame = ttk.Frame(self)
 
         table_frame.grid(
-            row=2, column=0, sticky="nsew",
-            padx=10, pady=(5, 10)
+            row=2,
+            column=0,
+            sticky="nsew",
+            padx=10,
+            pady=(5, 10),
         )
 
         table_frame.columnconfigure(0, weight=1)
@@ -258,7 +451,7 @@ class TaskView(ttk.Frame):
             table_frame,
             columns=columns,
             show="headings",
-            selectmode="browse"
+            selectmode="browse",
         )
 
         headings = {
@@ -274,67 +467,80 @@ class TaskView(ttk.Frame):
         widths = {
             "id": 55,
             "title": 220,
-            "priority": 85,
+            "priority": 100,
             "status": 120,
-            "due_date": 160,
-            "project_id": 80,
-            "assignee_id": 100,
+            "due_date": 120,
+            "project_id": 150,
+            "assignee_id": 150,
         }
 
         for column in columns:
             self.task_table.heading(
                 column,
-                text=headings[column]
+                text=headings[column],
             )
 
             self.task_table.column(
                 column,
                 width=widths[column],
-                anchor="w"
+                anchor="w",
             )
 
         scrollbar = ttk.Scrollbar(
             table_frame,
             orient="vertical",
-            command=self.task_table.yview
+            command=self.task_table.yview,
         )
 
         self.task_table.configure(
-            yscrollcommand=scrollbar.set
+            yscrollcommand=scrollbar.set,
         )
 
         self.task_table.grid(
-            row=0, column=0, sticky="nsew"
+            row=0,
+            column=0,
+            sticky="nsew",
         )
 
         scrollbar.grid(
-            row=0, column=1, sticky="ns"
+            row=0,
+            column=1,
+            sticky="ns",
         )
 
         self.task_table.bind(
             "<<TreeviewSelect>>",
-            self.on_task_select
+            self.on_task_select,
         )
 
         # Нижние кнопки
         bottom_buttons = ttk.Frame(self)
 
         bottom_buttons.grid(
-            row=3, column=0, sticky="e",
-            padx=10, pady=(0, 10)
+            row=3,
+            column=0,
+            sticky="e",
+            padx=10,
+            pady=(0, 10),
         )
 
         ttk.Button(
             bottom_buttons,
             text="Изменить выбранную задачу",
-            command=self.edit_selected
-        ).pack(side=tk.LEFT, padx=4)
+            command=self.edit_selected,
+        ).pack(
+            side=tk.LEFT,
+            padx=4,
+        )
 
         ttk.Button(
             bottom_buttons,
             text="Удалить выбранную задачу",
-            command=self.delete_selected
-        ).pack(side=tk.LEFT, padx=4)
+            command=self.delete_selected,
+        ).pack(
+            side=tk.LEFT,
+            padx=4,
+        )
 
         self._set_edit_mode(False)
 
@@ -343,16 +549,26 @@ class TaskView(ttk.Frame):
             projects = self.project_controller.get_all_projects()
             users = self.user_controller.get_all_users()
 
-            project_ids = [str(project.id) for project in projects]
-            user_ids = [str(user.id) for user in users]
+            self.project_map, self.project_names = (
+                self._build_reference_maps(projects, "name")
+            )
 
-            self.project_combobox["values"] = project_ids
-            self.assignee_combobox["values"] = user_ids
+            self.user_map, self.user_names = (
+                self._build_reference_maps(users, "username")
+            )
+
+            self.project_combobox["values"] = list(
+                self.project_map.keys()
+            )
+
+            self.assignee_combobox["values"] = list(
+                self.user_map.keys()
+            )
 
         except Exception as error:
             messagebox.showerror(
                 "Ошибка",
-                f"Не удалось загрузить проекты и пользователей: {error}"
+                f"Не удалось загрузить проекты и пользователей: {error}",
             )
 
     def _display_tasks(self, tasks) -> None:
@@ -367,6 +583,25 @@ class TaskView(ttk.Frame):
 
             self._tasks_by_id[task_id] = task
 
+            project_name = self.project_names.get(
+                task.project_id,
+                str(task.project_id)
+                if task.project_id is not None
+                else "",
+            )
+
+            assignee_name = self.user_names.get(
+                task.assignee_id,
+                str(task.assignee_id)
+                if task.assignee_id is not None
+                else "",
+            )
+
+            priority_name = self.priority_names.get(
+                task.priority,
+                str(task.priority),
+            )
+
             self.task_table.insert(
                 "",
                 tk.END,
@@ -374,11 +609,11 @@ class TaskView(ttk.Frame):
                 values=(
                     task.id,
                     task.title,
-                    task.priority,
+                    priority_name,
                     task.status,
                     self._format_date(task.due_date),
-                    task.project_id,
-                    task.assignee_id,
+                    project_name,
+                    assignee_name,
                 ),
             )
 
@@ -390,7 +625,7 @@ class TaskView(ttk.Frame):
         except Exception as error:
             messagebox.showerror(
                 "Ошибка",
-                f"Не удалось загрузить задачи: {error}"
+                f"Не удалось загрузить задачи: {error}",
             )
 
     def on_task_select(self, _event=None) -> None:
@@ -406,19 +641,33 @@ class TaskView(ttk.Frame):
             return
 
         self.title_var.set(task.title)
-        self.priority_var.set(str(task.priority))
+
+        self.priority_var.set(
+            self.priority_names.get(task.priority, "")
+        )
+
         self.status_var.set(task.status)
+
         self.due_date_var.set(
             self._format_date(task.due_date)
         )
 
-        self.project_id_var.set(str(task.project_id))
-        self.assignee_id_var.set(str(task.assignee_id))
+        self.project_id_var.set(
+            self.project_names.get(task.project_id, "")
+        )
 
-        self.description_text.delete("1.0", tk.END)
+        self.assignee_id_var.set(
+            self.user_names.get(task.assignee_id, "")
+        )
+
+        self.description_text.delete(
+            "1.0",
+            tk.END,
+        )
+
         self.description_text.insert(
             "1.0",
-            task.description or ""
+            task.description or "",
         )
 
         self._set_edit_mode(True)
@@ -428,22 +677,17 @@ class TaskView(ttk.Frame):
             title = self.title_var.get().strip()
 
             description = self.description_text.get(
-                "1.0", tk.END
+                "1.0",
+                tk.END,
             ).strip()
 
-            priority = int(self.priority_var.get())
+            priority = self._get_priority_value()
 
             due_date = self._parse_date(
                 self.due_date_var.get()
             )
 
-            project_id = int(
-                self.project_id_var.get()
-            )
-
-            assignee_id = int(
-                self.assignee_id_var.get()
-            )
+            project_id, assignee_id = self._get_reference_ids()
 
             self.task_controller.add_task(
                 title=title,
@@ -459,16 +703,19 @@ class TaskView(ttk.Frame):
 
             messagebox.showinfo(
                 "Успех",
-                "Задача успешно добавлена"
+                "Задача успешно добавлена",
             )
 
         except (ValueError, TypeError) as error:
-            messagebox.showerror("Ошибка", str(error))
+            messagebox.showerror(
+                "Ошибка",
+                str(error),
+            )
 
         except Exception as error:
             messagebox.showerror(
                 "Ошибка",
-                f"Не удалось добавить задачу: {error}"
+                f"Не удалось добавить задачу: {error}",
             )
 
     def edit_selected(self) -> None:
@@ -477,7 +724,7 @@ class TaskView(ttk.Frame):
         if not selected:
             messagebox.showwarning(
                 "Ошибка",
-                "Выберите задачу для редактирования"
+                "Выберите задачу для редактирования",
             )
             return
 
@@ -487,23 +734,18 @@ class TaskView(ttk.Frame):
             title = self.title_var.get().strip()
 
             description = self.description_text.get(
-                "1.0", tk.END
+                "1.0",
+                tk.END,
             ).strip()
 
-            priority = int(self.priority_var.get())
+            priority = self._get_priority_value()
             status = self.status_var.get()
 
             due_date = self._parse_date(
                 self.due_date_var.get()
             )
 
-            project_id = int(
-                self.project_id_var.get()
-            )
-
-            assignee_id = int(
-                self.assignee_id_var.get()
-            )
+            project_id, assignee_id = self._get_reference_ids()
 
             self.task_controller.update_task(
                 task_id=task_id,
@@ -521,28 +763,32 @@ class TaskView(ttk.Frame):
 
             messagebox.showinfo(
                 "Успех",
-                "Задача успешно изменена"
+                "Задача успешно изменена",
             )
 
         except (ValueError, TypeError) as error:
-            messagebox.showerror("Ошибка", str(error))
+            messagebox.showerror(
+                "Ошибка",
+                str(error),
+            )
 
         except Exception as error:
             messagebox.showerror(
                 "Ошибка",
-                f"Не удалось изменить задачу: {error}"
+                f"Не удалось изменить задачу: {error}",
             )
 
     def clear_form(self) -> None:
         self.title_var.set("")
-        self.priority_var.set("2")
+        self.priority_var.set("Средний")
         self.status_var.set("pending")
         self.due_date_var.set("")
         self.project_id_var.set("")
         self.assignee_id_var.set("")
 
         self.description_text.delete(
-            "1.0", tk.END
+            "1.0",
+            tk.END,
         )
 
         self._set_edit_mode(False)
@@ -558,7 +804,7 @@ class TaskView(ttk.Frame):
         try:
             if query:
                 tasks = self.task_controller.search_tasks(
-                    query=query
+                    query=query,
                 )
             else:
                 tasks = self.task_controller.get_all_tasks()
@@ -568,7 +814,7 @@ class TaskView(ttk.Frame):
         except Exception as error:
             messagebox.showerror(
                 "Ошибка",
-                f"Не удалось отфильтровать задачи: {error}"
+                f"Не удалось отфильтровать задачи: {error}",
             )
 
     def delete_selected(self) -> None:
@@ -577,7 +823,7 @@ class TaskView(ttk.Frame):
         if not selected:
             messagebox.showwarning(
                 "Ошибка",
-                "Выберите задачу"
+                "Выберите задачу",
             )
             return
 
@@ -585,13 +831,13 @@ class TaskView(ttk.Frame):
 
         if not messagebox.askyesno(
             "Подтверждение",
-            "Удалить выбранную задачу?"
+            "Удалить выбранную задачу?",
         ):
             return
 
         try:
             self.task_controller.delete_task(
-                task_id=task_id
+                task_id=task_id,
             )
 
             self.refresh_tasks()
@@ -599,11 +845,11 @@ class TaskView(ttk.Frame):
 
             messagebox.showinfo(
                 "Успех",
-                "Задача успешно удалена"
+                "Задача успешно удалена",
             )
 
         except Exception as error:
             messagebox.showerror(
                 "Ошибка",
-                f"Не удалось удалить задачу: {error}"
+                f"Не удалось удалить задачу: {error}",
             )
