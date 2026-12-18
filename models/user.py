@@ -38,10 +38,10 @@ class User:
                 raise ValueError("Invalid email")
             self.email = email
 
-        if role not in self.AVAILABLE_ROLES:
-            raise ValueError("Role must be admin, manager or developer")
-
-        self.role = role
+        if role is not None:
+            if role not in self.AVAILABLE_ROLES:
+                raise ValueError("Role must be admin, manager or developer")
+            self.role = role
 
     def to_dict(self) -> dict:
         return {
