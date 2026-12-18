@@ -37,6 +37,7 @@ class MainWindow(tk.Tk):
         self.project_view = ProjectView(
             parent=self.notebook,
             project_controller=project_controller,
+            task_controller=task_controller
         )
         self.user_view = UserView(
             parent=self.notebook,
